@@ -65,7 +65,23 @@ export default function GuideView({ guide, shareable = false }: { guide: Guide; 
 
   const copy = async (what: "link" | "md") => {
     const text = what === "link" ? shareUrl() : guideToMarkdown(guide, shareUrl());
-    await navigator.clipboard.writeText(text);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Clipboard API refused (unfocused page, older browser): fall back to a selected textarea.
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      if (!ok) {
+        window.prompt("Copy this:", text);
+        return;
+      }
+    }
     setCopied(what);
     setTimeout(() => setCopied(null), 1800);
   };
