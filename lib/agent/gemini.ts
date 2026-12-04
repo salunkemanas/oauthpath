@@ -14,10 +14,25 @@ export const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || "gemini-3.1-flash-lite";
 const ATTEMPT_MODELS = GEMINI_MODEL === FALLBACK_MODEL ? [GEMINI_MODEL, GEMINI_MODEL] : [GEMINI_MODEL, FALLBACK_MODEL];
 
+// Our own per-attempt limit, well inside the SDK's transport timeout, so a hung call becomes an
+// ordinary rejection we handle (and 2 attempts × 2 phases stay under the route's 270 s deadline).
+const ATTEMPT_MS = 50_000;
+const SDK_TIMEOUT_MS = 90_000;
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(`timed out after ${ms / 1000}s`)), ms);
+    p.then(
+      (v) => (clearTimeout(t), resolve(v)),
+      (e) => (clearTimeout(t), reject(e)),
+    );
+  });
+}
+
 async function withRetry<T>(fn: (model: string) => Promise<T>, onRetry: (msg: string) => void, retryOn = [429, 500, 503, 504]): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await fn(ATTEMPT_MODELS[attempt]);
+      return await withTimeout(fn(ATTEMPT_MODELS[attempt]), ATTEMPT_MS);
     } catch (e) {
       const status = e instanceof ApiError ? e.status : 0;
       const timedOut = e instanceof Error && /abort|timed? ?out/i.test(e.message);
@@ -31,7 +46,7 @@ async function withRetry<T>(fn: (model: string) => Promise<T>, onRetry: (msg: st
 }
 
 export async function researchWithGemini(apiKey: string, app: string, emit: Emit, grounded = true): Promise<string> {
-  const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: 75_000 } });
+  const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: SDK_TIMEOUT_MS } });
   return withRetry(
     async (model) => {
       let dossier = "";
@@ -81,7 +96,7 @@ export async function researchWithGemini(apiKey: string, app: string, emit: Emit
 }
 
 export async function writeWithGemini(apiKey: string, app: string, dossier: string, probes: string, today: string, emit: Emit): Promise<unknown> {
-  const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: 75_000 } });
+  const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: SDK_TIMEOUT_MS } });
   return withRetry(
     async (model) => {
       const res = await ai.models.generateContent({

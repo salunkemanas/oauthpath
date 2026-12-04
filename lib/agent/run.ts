@@ -162,6 +162,7 @@ export async function runAgent(opts: { app: string; provider: Provider; apiKey: 
     emit({ type: "guide", guide });
     emit({ type: "phase", phase: "done", message: "Done." });
   } catch (e) {
+    console.error("[agent] run failed:", e instanceof Error ? `${e.name}: ${e.message}` : e);
     const msg = claudeErrorMessage(e) ?? geminiErrorMessage(e) ?? (e instanceof Error ? e.message : "Unknown error");
     emit({ type: "error", message: msg });
   }

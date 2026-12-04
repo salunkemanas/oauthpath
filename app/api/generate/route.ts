@@ -6,6 +6,14 @@ export const maxDuration = 300;
 // Stop cleanly with a readable error before the platform kills the function mid-stream.
 const DEADLINE_MS = 270_000;
 
+// A stray rejection from an abandoned SDK request must not take the whole function (and every
+// stream it's serving) down with it. Log it so it shows in the platform logs instead.
+const g = globalThis as { __oauthpathGuard?: boolean };
+if (!g.__oauthpathGuard) {
+  g.__oauthpathGuard = true;
+  process.on("unhandledRejection", (r) => console.error("[generate] unhandled rejection:", r));
+}
+
 /**
  * POST { app, apiKey?, provider? } → NDJSON stream of AgentEvent.
  * The key is used for this request only: not logged, not stored, not echoed.
