@@ -144,7 +144,7 @@ export async function runAgent(opts: { app: string; provider: Provider; apiKey: 
     if (!dossier.trim()) throw new Error("Research returned nothing.");
     const unknown = dossier.match(/UNKNOWN_APP:\s*(.+)/);
     if (unknown && dossier.trim().length < 400) {
-      emit({ type: "error", message: `Couldn't identify an app called "${app}". ${unknown[1].trim()} Try the product's exact name or its website.` });
+      emit({ type: "error", message: `Can't make an OAuth guide for "${app}": ${unknown[1].trim()} If you meant a specific product, try its exact name or website.` });
       return;
     }
 

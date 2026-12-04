@@ -9,10 +9,10 @@ IMPORTANT: web search is unavailable for this run. Write the dossier from your o
 
 export const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 
-// Free-tier Gemini is often overloaded (503). Retry once on the main model, then
-// fall back to a lighter model rather than failing a live demo.
+// Free-tier Gemini is often overloaded (503). Three attempts per phase: the main model, then the
+// lighter fallback twice. The route's 270 s deadline still guarantees a clean end.
 const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || "gemini-3.1-flash-lite";
-const ATTEMPT_MODELS = GEMINI_MODEL === FALLBACK_MODEL ? [GEMINI_MODEL, GEMINI_MODEL] : [GEMINI_MODEL, FALLBACK_MODEL];
+const ATTEMPT_MODELS = [GEMINI_MODEL, FALLBACK_MODEL, FALLBACK_MODEL];
 
 // Our own per-attempt limit, well inside the SDK's transport timeout, so a hung call becomes an
 // ordinary rejection we handle (and 2 attempts × 2 phases stay under the route's 270 s deadline).
