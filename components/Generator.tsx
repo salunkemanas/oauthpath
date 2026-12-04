@@ -79,6 +79,12 @@ export default function Generator() {
   const run = async (ev?: React.FormEvent) => {
     ev?.preventDefault();
     if (!app.trim() || running) return;
+    if (apiKey.trim() && !providerOf(apiKey.trim()).match(/Anthropic|Gemini/)) {
+      setLog([]);
+      setNotes("");
+      setError("That doesn't look like an API key. Anthropic keys start with sk-ant-, Gemini keys with AIza. Or leave the field empty.");
+      return;
+    }
     if (!apiKey.trim() && !fallback) {
       setLog([]);
       setNotes("");
@@ -96,6 +102,7 @@ export default function Generator() {
     setError(null);
     startedAt.current = Date.now();
     setElapsed(0);
+    let finished = false;
     try {
       const res = await fetch("/api/generate", {
         method: "POST",
@@ -117,11 +124,21 @@ export default function Generator() {
         while ((nl = buf.indexOf("\n")) >= 0) {
           const line = buf.slice(0, nl).trim();
           buf = buf.slice(nl + 1);
-          if (line) handle(JSON.parse(line) as AgentEvent);
+          if (!line) continue;
+          const ev = JSON.parse(line) as AgentEvent;
+          if (ev.type === "guide" || ev.type === "error") finished = true;
+          handle(ev);
         }
       }
+      if (!finished) throw new TypeError("stream ended early");
     } catch (e) {
-      setError((e as Error).message);
+      const msg = (e as Error).message;
+      const dropped = e instanceof TypeError || /network/i.test(msg);
+      const text = dropped
+        ? "The connection dropped before the guide finished. The free model is often overloaded, so try again; it usually works on a second run."
+        : msg;
+      setError(text);
+      if (dropped) push({ kind: "error", text });
     } finally {
       setRunning(false);
     }

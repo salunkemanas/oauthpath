@@ -9,6 +9,7 @@ export type AgentEvent =
   | { type: "note"; text: string } // streamed research text (dossier)
   | { type: "probe"; result: ProbeResult }
   | { type: "guide"; guide: Guide }
-  | { type: "error"; message: string };
+  | { type: "error"; message: string }
+  | { type: "ping" }; // keep-alive so idle proxies don't drop the stream during slow model calls
 
 export type Emit = (e: AgentEvent) => void;

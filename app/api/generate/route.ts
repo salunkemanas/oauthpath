@@ -3,6 +3,8 @@ import type { AgentEvent } from "@/lib/agent/events";
 
 // Research + probes + writing typically take 40–120 s.
 export const maxDuration = 300;
+// Stop cleanly with a readable error before the platform kills the function mid-stream.
+const DEADLINE_MS = 270_000;
 
 /**
  * POST { app, apiKey?, provider? } → NDJSON stream of AgentEvent.
@@ -20,8 +22,15 @@ export async function POST(req: Request) {
   if (!app) return Response.json({ error: "Tell us which app (name or website)." }, { status: 400 });
 
   let apiKey = (body.apiKey ?? "").trim();
-  let provider: Provider | null = body.provider ?? (apiKey ? detectProvider(apiKey) : null);
+  if (apiKey && !detectProvider(apiKey))
+    return Response.json(
+      { error: "That doesn't look like an API key. Anthropic keys start with sk-ant-, Gemini keys with AIza. Or leave the field empty." },
+      { status: 400 },
+    );
+  let provider: Provider | null = apiKey ? detectProvider(apiKey) : null;
+  let keySource = "your";
   if (!apiKey) {
+    keySource = "this site's demo";
     if (process.env.ANTHROPIC_API_KEY) {
       apiKey = process.env.ANTHROPIC_API_KEY;
       provider = "anthropic";
@@ -39,8 +48,27 @@ export async function POST(req: Request) {
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
-      const emit = (e: AgentEvent) => controller.enqueue(encoder.encode(JSON.stringify(e) + "\n"));
-      await runAgent({ app, provider: provider!, apiKey, emit });
+      let closed = false;
+      const emit = (e: AgentEvent) => {
+        if (!closed) controller.enqueue(encoder.encode(JSON.stringify(e) + "\n"));
+      };
+      const label = provider === "anthropic" ? "Anthropic" : "Gemini";
+      emit({ type: "phase", phase: "research", message: `Using ${keySource} ${label} key.` });
+      const ping = setInterval(() => emit({ type: "ping" }), 10_000);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const deadline = new Promise<void>((resolve) => {
+        timer = setTimeout(() => {
+          emit({
+            type: "error",
+            message: "This took too long (the model is probably overloaded) and was stopped before the 5-minute limit. Try again in a minute.",
+          });
+          resolve();
+        }, DEADLINE_MS);
+      });
+      await Promise.race([runAgent({ app, provider: provider!, apiKey, emit }), deadline]);
+      clearInterval(ping);
+      clearTimeout(timer);
+      closed = true;
       controller.close();
     },
   });

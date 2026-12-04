@@ -30,7 +30,10 @@ Finish with a DOSSIER in this exact shape:
 export function researchUserPrompt(app: string) {
   return `App to investigate: ${app}
 
-If this is ambiguous (several products share the name), pick the most likely SaaS product a developer would connect to and say which one you chose. If the app does not offer OAuth for third parties at all, say so clearly and research what the alternative is (API keys, partner-only access, etc.).`;
+If this is ambiguous (several products share the name), pick the most likely SaaS product a developer would connect to and say which one you chose. If the app does not offer OAuth for third parties at all, say so clearly and research what the alternative is (API keys, partner-only access, etc.).
+
+If you cannot identify any real product or company by this name (gibberish, a typo you can't resolve, or not software), reply with exactly one line and nothing else:
+UNKNOWN_APP: <one short sentence on why, plus a suggestion if a similar real product exists>`;
 }
 
 export const WRITER_SYSTEM = `You turn an integration research dossier into a structured, shareable guide for a developer who must create and get approval for an OAuth app with a provider. Output JSON matching the schema exactly.

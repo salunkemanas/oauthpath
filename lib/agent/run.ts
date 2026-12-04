@@ -142,6 +142,11 @@ export async function runAgent(opts: { app: string; provider: Provider; apiKey: 
       }
     }
     if (!dossier.trim()) throw new Error("Research returned nothing.");
+    const unknown = dossier.match(/UNKNOWN_APP:\s*(.+)/);
+    if (unknown && dossier.trim().length < 400) {
+      emit({ type: "error", message: `Couldn't identify an app called "${app}". ${unknown[1].trim()} Try the product's exact name or its website.` });
+      return;
+    }
 
     emit({ type: "phase", phase: "probe", message: "Probing the OAuth endpoints it found with live HTTP requests…" });
     const probes = await probeEndpoints(extractEndpoints(dossier));
