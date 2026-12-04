@@ -1,0 +1,170 @@
+import type { Guide } from "../types";
+
+export const slack: Guide = {
+  slug: "slack",
+  name: "Slack",
+  website: "https://slack.com",
+  category: "Communication",
+  origin: "curated",
+  generatedAt: "2026-12-04",
+  verdict: {
+    difficulty: "light-review",
+    headline: "Self-serve to build and distribute, but reading message history at scale needs Marketplace approval.",
+    summary:
+      "You can create a Slack app, turn on public distribution and let any workspace install it the same day, with no review. Since May 2025, though, unlisted commercial apps are throttled to 1 request/minute on conversations.history and conversations.replies. For an AI agent that reads channels, that's a hard product constraint until you're approved for the Slack Marketplace. Customer workspace admins may also need to approve your app.",
+    confidence: "high",
+  },
+  timeline: {
+    handsOn: "30–60 min",
+    firstConnection: "Minutes (install to your own workspace)",
+    approvalWait: "None to distribute. Marketplace review: several weeks (not published).",
+    production: "Same day if you don't read history at volume; otherwise after Marketplace approval",
+    notes: "Marketplace review time isn't published by Slack. Plan for weeks, and treat any number you hear as anecdotal.",
+  },
+  oauth: {
+    consoleUrl: "https://api.slack.com/apps",
+    docsUrl: "https://docs.slack.dev/authentication/installing-with-oauth",
+    authorizeUrl: "https://slack.com/oauth/v2/authorize",
+    tokenUrl: "https://slack.com/api/oauth.v2.access",
+    flows: "OAuth v2 authorization code. One install can return a bot token and/or a user token.",
+    tokens: "Tokens don't expire by default. Optional token rotation gives 12-hour access tokens plus refresh tokens. Once turned on, it can't be turned off.",
+    redirectRules: "Redirect URLs must be pre-registered; HTTPS is required before you can activate public distribution.",
+  },
+  requirements: [
+    { text: "A Slack workspace to develop in (a free one works).", evidence: "documented", sourceIds: ["s1"] },
+    { text: "HTTPS redirect URL(s) and no hard-coded tokens before you can activate public distribution.", evidence: "documented", sourceIds: ["s2"] },
+    { text: "For Marketplace: a landing page, privacy policy, support that answers within 2 business days, a clear reason for every scope, and passing Slack's functional + security review.", evidence: "documented", sourceIds: ["s3"] },
+    { text: "Marketplace traction bar: apps installed on fewer than 10 active workspaces with fewer than 20 monthly active users are listed as unsuitable. You need real usage before you can submit.", evidence: "documented", sourceIds: ["s3"] },
+  ],
+  steps: [
+    {
+      title: "Create the app and pick scopes",
+      phase: "build",
+      owner: "agent",
+      effort: "15 min",
+      details: [
+        "api.slack.com/apps → Create New App. 'From a manifest' lets you paste YAML/JSON, which is ideal for agents and for keeping dev/prod apps identical.",
+        "Add bot token scopes (e.g. channels:history, chat:write) and user scopes only if you must act as the user.",
+      ],
+      agentNote: "An agent can write the app manifest and, in a signed-in browser, paste it in.",
+      evidence: "documented",
+      sourceIds: ["s1"],
+    },
+    {
+      title: "Add redirect URLs and copy credentials",
+      phase: "build",
+      owner: "you",
+      effort: "10 min",
+      details: [
+        "OAuth & Permissions → Redirect URLs. Add your callback (your auth platform gives you one).",
+        "Basic Information → App Credentials: client ID, client secret, signing secret. Store them in your secret manager.",
+      ],
+      evidence: "documented",
+      sourceIds: ["s1"],
+    },
+    {
+      title: "Install to your own workspace and test",
+      phase: "test",
+      owner: "agent",
+      effort: "10 min",
+      details: ["Run the OAuth flow once, call auth.test with the token, and post a message to a test channel."],
+      evidence: "documented",
+      sourceIds: ["s1"],
+    },
+    {
+      title: "Activate public distribution",
+      phase: "launch",
+      owner: "you",
+      effort: "10 min",
+      details: [
+        "Manage Distribution → complete the checklist (HTTPS redirect, remove hard-coded info) → Activate.",
+        "Now any workspace can install via your 'Add to Slack' link with no review. This makes it an 'unlisted' app.",
+      ],
+      evidence: "documented",
+      sourceIds: ["s2"],
+    },
+    {
+      title: "Decide whether you need the Marketplace",
+      phase: "review",
+      owner: "you",
+      effort: "1–3 days to prepare",
+      wait: "Several weeks (unpublished)",
+      details: [
+        "Needed if your agent reads channel/thread history at volume: unlisted apps get 1 req/min and max 15 messages per call on conversations.history/replies.",
+        "Submission needs a public listing page, privacy policy, support, and passing Slack's review. Expect review feedback rounds.",
+        "Chicken-and-egg: you need roughly 10 active workspaces / 20 MAU before Slack considers the app, so launch unlisted first (rate-limited) and collect early users.",
+        "Alternative: a customer can create an internal app in their own workspace (not rate-limited), but that moves setup onto them.",
+      ],
+      agentNote: "An agent can assemble the listing copy, privacy-policy checklist and test plan. You submit.",
+      evidence: "documented",
+      sourceIds: ["s3", "s4"],
+    },
+  ],
+  gotchas: [
+    { text: "Since May 29, 2025, new unlisted commercial apps (and new installs of existing ones) get 1 request/minute and ≤15 objects per call on conversations.history and conversations.replies. Marketplace and internal apps are exempt.", evidence: "documented", sourceIds: ["s4"] },
+    { text: "Adding scopes later requires each workspace to re-install/re-authorize. Ask for what you need up front.", evidence: "documented", sourceIds: ["s1"] },
+    { text: "Many workspaces (and all Enterprise Grid orgs) require admin approval for new apps. Users see 'Request to install' instead of installing.", evidence: "documented", sourceIds: ["s5"] },
+    { text: "Token rotation is optional but irreversible once enabled. Make sure your token store handles refresh before turning it on.", evidence: "documented", sourceIds: ["s6"] },
+  ],
+  blockers: [
+    {
+      title: "Agent can't read enough history",
+      symptom: "HTTP 429 / ratelimited on conversations.history after 1 call per minute.",
+      whatToDo: "Apply to the Slack Marketplace, or have the customer create an internal app. Short term: use the Events API to capture messages as they arrive instead of back-reading.",
+      sourceIds: ["s4"],
+    },
+    {
+      title: "Customer can't install",
+      symptom: "User sees 'Request to install'; nothing happens until an admin acts.",
+      whatToDo: "Give the customer's Slack admin a one-pager: what scopes you request and why, data retention, security contact.",
+      sourceIds: ["s5"],
+    },
+  ],
+  scopes: [
+    { scope: "chat:write", tier: "basic", note: "Post as the bot." },
+    { scope: "channels:history, groups:history", tier: "sensitive", note: "Read messages; subject to the unlisted-app rate limit." },
+    { scope: "users:read.email", tier: "sensitive", note: "Often asked about in security review." },
+  ],
+  handoff: {
+    agentCan: [
+      "Write the app manifest (scopes, redirect URLs, events)",
+      "Create the app and run a test install in a signed-in browser",
+      "Draft Marketplace listing copy and the admin one-pager",
+    ],
+    youMust: [
+      "Own the developer workspace and the app",
+      "Activate public distribution and submit to the Marketplace",
+      "Agree to Slack's API terms and publish a privacy policy",
+    ],
+  },
+  askProvider: {
+    channel: "Slack Marketplace team (via the app's Submit to Marketplace flow)",
+    questions: [
+      "What's the current expected review time for a first submission?",
+      "Does our use of conversations.history for AI summarization fit the Marketplace guidelines and API terms on data use?",
+    ],
+  },
+  uncertainties: [
+    "Marketplace review duration is not published. 'Several weeks' is an estimate.",
+    "Slack's API terms restrict some uses of message data (e.g. training LLMs). Read the current terms for your use case.",
+  ],
+  verification: {
+    checkedAt: "2026-12-04",
+    method: "Read Slack's changelog and docs; probed OAuth endpoints.",
+    findings: [
+      { claim: "Endpoints", result: "confirmed", note: "Probe: oauth/v2/authorize and oauth.v2.access answer. Slack's OIDC discovery lists different, sign-in-only endpoints; don't use those for bot installs." },
+      { claim: "Rate limit change for non-Marketplace apps", result: "confirmed", note: "Changelog 2025-05-29: Tier 1 (1 req/min), limit max 15, internal + Marketplace apps exempt." },
+      { claim: "Marketplace review time", result: "unverified", note: "No official figure in the guidelines page." },
+      { claim: "Token rotation is irreversible; 12-hour tokens", result: "confirmed", note: "'Token rotation may not be turned off once it's turned on'; expires_in 43,200 s." },
+      { claim: "Marketplace eligibility", result: "corrected", note: "Added after checking: apps with <10 active workspaces and <20 MAU are 'unsuitable'. Our first draft missed this." },
+    ],
+  },
+  sources: [
+    { id: "s1", title: "Installing with OAuth", url: "https://docs.slack.dev/authentication/installing-with-oauth", kind: "official" },
+    { id: "s2", title: "Distributing your app", url: "https://docs.slack.dev/distribution", kind: "official" },
+    { id: "s3", title: "Slack Marketplace: guidelines and requirements", url: "https://docs.slack.dev/slack-marketplace/slack-marketplace-app-guidelines-and-requirements", kind: "official" },
+    { id: "s4", title: "Rate limit changes for non-Marketplace apps (2025-05-29)", url: "https://docs.slack.dev/changelog/2025/05/29/rate-limit-changes-for-non-marketplace-apps", kind: "official" },
+    { id: "s5", title: "Manage app approval for your workspace", url: "https://slack.com/help/articles/222386767-Manage-app-approval-for-your-workspace", kind: "official" },
+    { id: "s6", title: "Using token rotation", url: "https://docs.slack.dev/authentication/using-token-rotation", kind: "official" },
+  ],
+};

@@ -1,0 +1,151 @@
+import type { Guide } from "../types";
+
+export const linkedin: Guide = {
+  slug: "linkedin",
+  name: "LinkedIn",
+  website: "https://www.linkedin.com",
+  category: "Social & marketing",
+  origin: "curated",
+  generatedAt: "2026-12-04",
+  verdict: {
+    difficulty: "gated",
+    headline: "Sign-in and posting as the member work today. Company pages, ads, sales or recruiting data need a partner program approval that can be refused.",
+    summary:
+      "LinkedIn exposes only three open permissions (profile, email, posting on the member's behalf). Everything an agent builder usually wants (managing company pages, analytics, ads, Sales Navigator, recruiting) sits behind product approvals or partner programs with business vetting. Open-tier apps get no refresh tokens, so users must reconnect every 60 days.",
+    confidence: "medium",
+  },
+  timeline: {
+    handsOn: "30 min (open permissions); days of paperwork for partner programs",
+    firstConnection: "Same day for open permissions",
+    approvalWait: "Partner/product approval: weeks to months, and not guaranteed",
+    production: "Same day for sign-in/sharing; unknown for gated products",
+  },
+  oauth: {
+    consoleUrl: "https://www.linkedin.com/developers/apps",
+    docsUrl: "https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow",
+    authorizeUrl: "https://www.linkedin.com/oauth/v2/authorization",
+    tokenUrl: "https://www.linkedin.com/oauth/v2/accessToken",
+    flows: "Authorization code (3-legged); client credentials only for approved partner use cases. OIDC for sign-in.",
+    tokens: "Access tokens last 60 days. Refresh tokens (365 days) only for apps approved for programmatic refresh.",
+    redirectRules: "Exact-match redirect URLs registered in the app's Auth tab.",
+  },
+  requirements: [
+    { text: "A LinkedIn Company Page to associate the app with. Some products require the Page's super admin to verify the app within 30 days; approval can't be undone.", evidence: "documented", sourceIds: ["s2", "s3"] },
+    { text: "App name, logo and privacy policy URL in the Developer Portal.", evidence: "documented", sourceIds: ["s1"] },
+    { text: "For partner programs (Advertising, Community Management, Sales Navigator, Talent): a legal business, a specific use case and LinkedIn's vetting.", evidence: "documented", sourceIds: ["s1"] },
+  ],
+  steps: [
+    {
+      title: "Check which permissions you actually need",
+      phase: "prepare",
+      owner: "you",
+      effort: "20 min",
+      details: [
+        "Open, self-serve: `openid profile email` (Sign In with LinkedIn using OpenID Connect) and `w_member_social` (Share on LinkedIn).",
+        "Everything else requires an approved product or partner program. Compliance APIs are closed.",
+      ],
+      agentNote: "An agent can map your features to permissions and tell you which are gated.",
+      evidence: "documented",
+      sourceIds: ["s1"],
+    },
+    {
+      title: "Create the app and verify it with your Company Page",
+      phase: "build",
+      owner: "you",
+      effort: "15 min + page-admin turnaround",
+      details: [
+        "Developer Portal → Create app → pick your Company Page → send the verification link to the Page's super admin.",
+        "Products tab → add 'Sign In with LinkedIn using OpenID Connect' and/or 'Share on LinkedIn' (instant).",
+      ],
+      agentNote: "An agent can fill the form; a Page super admin (a person) must approve verification.",
+      evidence: "documented",
+      sourceIds: ["s3"],
+    },
+    {
+      title: "Test the open flow",
+      phase: "test",
+      owner: "agent",
+      effort: "15 min",
+      details: ["Authorize with `openid profile email`, call /v2/userinfo. Optionally post a test share with w_member_social."],
+      evidence: "documented",
+      sourceIds: ["s4"],
+    },
+    {
+      title: "Apply for gated products (if needed)",
+      phase: "review",
+      owner: "you",
+      effort: "1–3 h of forms",
+      wait: "Weeks to months; may be declined",
+      details: [
+        "Products tab → request e.g. Advertising API or Community Management API; Sales Navigator and Talent use separate partner applications.",
+        "Describe the use case concretely. Generic 'AI agent' use cases are hard to get approved.",
+      ],
+      evidence: "reported",
+      sourceIds: ["s1", "s5"],
+    },
+  ],
+  gotchas: [
+    { text: "No refresh tokens on the open tier: tokens die after 60 days and users must reconnect. Programmatic refresh tokens are only for approved apps.", evidence: "documented", sourceIds: ["s6"] },
+    { text: "You can't read other members' profiles or arbitrary feeds. The open tier only covers the signed-in member's own basic profile/email.", evidence: "documented", sourceIds: ["s1"] },
+    { text: "Approving Page verification makes that admin responsible for the app, and it's irreversible. Pick the right Page.", evidence: "documented", sourceIds: ["s3"] },
+    { text: "Community Management API starts in a Development tier: 500 API calls per app and 100 per member per 24 h, no batch reads, for up to 12 months. Standard tier needs a second review.", evidence: "documented", sourceIds: ["s7"] },
+    { text: "Request Community Management Development tier on a NEW app with no other API products. The API is only for registered legal organizations with commercial use cases.", evidence: "documented", sourceIds: ["s7"] },
+  ],
+  blockers: [
+    {
+      title: "Product request stuck or declined",
+      symptom: "Product shows 'Review in progress' for weeks, or a decline email.",
+      whatToDo: "Narrow the use case, make sure the app is verified by a Page with real business presence, and re-apply. Otherwise scope your agent to the open permissions.",
+      sourceIds: ["s5"],
+    },
+    {
+      title: "Users disconnected after 60 days",
+      symptom: "401s ~2 months after connect.",
+      whatToDo: "Expected without programmatic refresh. Build a reconnect prompt, or qualify for refresh tokens via an approved product.",
+      sourceIds: ["s6"],
+    },
+  ],
+  scopes: [
+    { scope: "openid, profile, email", tier: "basic", note: "Sign In with LinkedIn (OIDC). Self-serve." },
+    { scope: "w_member_social", tier: "basic", note: "Post on behalf of the member. Self-serve." },
+    { scope: "r_organization_social, w_organization_social, rw_organization_admin", tier: "gated", note: "Company pages: Community Management API approval." },
+    { scope: "r_ads, rw_ads", tier: "gated", note: "Advertising API approval." },
+  ],
+  handoff: {
+    agentCan: [
+      "Map features to open vs gated permissions",
+      "Fill in the Developer Portal app form",
+      "Test the OIDC sign-in and share flow",
+      "Draft partner/product applications",
+    ],
+    youMust: [
+      "Get a Company Page super admin to verify the app",
+      "Represent the legal business in partner applications",
+      "Accept LinkedIn's API terms",
+    ],
+  },
+  uncertainties: [
+    "Approval timelines and criteria for gated products are not published.",
+    "Development vs standard tier details vary by product and change frequently.",
+  ],
+  verification: {
+    checkedAt: "2026-12-04",
+    method: "Read LinkedIn docs on Microsoft Learn and LinkedIn Help; probed OIDC discovery.",
+    findings: [
+      { claim: "Only profile/email/w_member_social are open", result: "confirmed", note: "'Getting access' page (updated 2026-06)." },
+      { claim: "Access tokens 60 days, refresh 365 days for approved apps", result: "confirmed", note: "Programmatic refresh tokens doc." },
+      { claim: "Gated approval timelines", result: "unverified", note: "No official figures." },
+      { claim: "Gated products start in a development tier", result: "corrected", note: "Upgraded from 'reported' to 'documented' with concrete limits from the Community Management migration guide (500 calls/app/day)." },
+      { claim: "Endpoints and OIDC discovery", result: "confirmed", note: "Probe: discovery at /oauth/.well-known/openid-configuration matches the authorize and token URLs." },
+    ],
+  },
+  sources: [
+    { id: "s1", title: "Getting access to LinkedIn APIs", url: "https://learn.microsoft.com/en-us/linkedin/shared/authentication/getting-access", kind: "official" },
+    { id: "s2", title: "Send an app verification request for a LinkedIn Page", url: "https://www.linkedin.com/help/learning/answer/a1665329", kind: "official" },
+    { id: "s3", title: "Approve or deny an app verification request", url: "https://www.linkedin.com/help/learning/answer/a1669245", kind: "official" },
+    { id: "s4", title: "Sign In with LinkedIn using OpenID Connect", url: "https://learn.microsoft.com/en-us/linkedin/consumer/integrations/self-serve/sign-in-with-linkedin-v2", kind: "official" },
+    { id: "s5", title: "LinkedIn API partner support guide", url: "https://learn.microsoft.com/en-us/linkedin/shared/linkedin-api-partner-support-guide", kind: "official" },
+    { id: "s6", title: "Programmatic refresh tokens", url: "https://learn.microsoft.com/en-us/linkedin/shared/authentication/programmatic-refresh-tokens", kind: "official" },
+    { id: "s7", title: "Community Management API migration guide", url: "https://learn.microsoft.com/en-us/linkedin/marketing/community-management/community-management-api-migration-guide", kind: "official" },
+  ],
+};
