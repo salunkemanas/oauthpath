@@ -79,6 +79,14 @@ export default function Generator() {
   const run = async (ev?: React.FormEvent) => {
     ev?.preventDefault();
     if (!app.trim() || running) return;
+    if (!apiKey.trim() && !fallback) {
+      setLog([]);
+      setNotes("");
+      setError(
+        "This site has no server key, so live generation needs your own: paste an Anthropic (sk-ant-…) or Gemini (AIza…) key above. The library guides need no key.",
+      );
+      return;
+    }
     if (remember && apiKey) sessionStorage.setItem(KEY_STORAGE, apiKey);
     if (!remember) sessionStorage.removeItem(KEY_STORAGE);
     setRunning(true);
@@ -151,7 +159,7 @@ export default function Generator() {
             </label>
             <label className="block">
               <span className="flex items-baseline justify-between text-sm font-medium text-zinc-800">
-                Your API key{fallback ? " (optional)" : ""} <span className="text-xs font-normal text-zinc-500">{providerOf(apiKey.trim())}</span>
+                Your API key{fallback ? " (optional)" : " (required)"}<span className="text-xs font-normal text-zinc-500">{providerOf(apiKey.trim())}</span>
               </span>
               <input
                 type="password"
@@ -183,6 +191,11 @@ export default function Generator() {
             >
               {running ? `Agent working… ${elapsed}s` : "Generate guide"}
             </button>
+            {error && !running && log.length === 0 && !notes && (
+              <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+                {error}
+              </p>
+            )}
           </form>
         </div>
       </section>
