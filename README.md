@@ -2,6 +2,8 @@
 
 **How long will it take to get an OAuth app ready, and what will block approval?**
 
+**Live:** https://oauthpath-roan.vercel.app · Live generation needs your own Anthropic or Gemini key (paste it on the Generate page).
+
 Developers building AI agents need their users to connect apps like Gmail, Slack or Salesforce. That usually means creating their own OAuth app with each provider, and sometimes getting it approved. OAuthPath gives each provider a shareable guide covering difficulty, hands-on effort vs. provider wait, the requirements and nuances that change the plan, what an agent can do vs. what you must do, and **how we know each claim**.
 
 - **Library:** 6 curated guides chosen to span the spectrum, from GitHub (self-serve in minutes) through Slack, HubSpot and Salesforce to Gmail (formal review plus paid security assessment) and LinkedIn (partner-gated). The rest of a 100-app catalog is one click from live generation.
